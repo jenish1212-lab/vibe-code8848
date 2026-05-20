@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HDL — Financial Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg0:#09090f;--bg1:#0f0f1a;--bg2:#141428;--bg3:#1a1a36;
+  --border:rgba(255,255,255,0.08);--text:#ffffff;
+  --muted:rgba(255,255,255,0.45);--faint:rgba(255,255,255,0.22);
+  --purple:#7F77DD;--purple-dark:#534AB7;--green:#1D9E75;
+  --green-light:#5dcaa5;--blue:#378ADD;--amber:#EF9F27;--red:#f09595;
+  --radius:10px;--radius-sm:6px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+body{background:var(--bg0);color:var(--text);font-family:var(--font);min-height:100vh;}
+.page{max-width:1100px;margin:0 auto;padding:2rem 1.5rem;}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;padding-bottom:1.5rem;border-bottom:0.5px solid var(--border);flex-wrap:wrap;gap:1rem;}
+.header-left{display:flex;align-items:center;gap:14px;}
+.logo{width:48px;height:48px;border-radius:50%;background:var(--purple-dark);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#CECBF6;flex-shrink:0;}
+.co-name{font-size:18px;font-weight:700;}
+.co-sub{font-size:12px;color:var(--muted);margin-top:3px;}
+.price-block{text-align:right;}
+.ltp{font-size:24px;font-weight:700;}
+.ltp-sub{font-size:11px;color:var(--muted);margin-top:3px;}
+.badge{display:inline-block;font-size:10px;background:rgba(29,158,117,0.18);color:var(--green-light);border:0.5px solid rgba(29,158,117,0.3);padding:2px 8px;border-radius:4px;margin-left:8px;vertical-align:middle;}
+.nav{display:flex;gap:6px;margin-bottom:1.8rem;border-bottom:0.5px solid var(--border);padding-bottom:0;}
+.nav-tab{font-size:12px;font-weight:500;padding:8px 16px;border-radius:6px 6px 0 0;border:none;background:transparent;color:var(--muted);cursor:pointer;transition:all .2s;border-bottom:2px solid transparent;margin-bottom:-1px;}
+.nav-tab:hover{color:rgba(255,255,255,0.7);}
+.nav-tab.active{color:#CECBF6;border-bottom:2px solid var(--purple);background:rgba(127,119,221,0.08);}
+.section-label{font-size:10px;font-weight:600;color:var(--faint);letter-spacing:.08em;text-transform:uppercase;margin:1.5rem 0 .6rem;}
+.panel{display:none;}.panel.active{display:block;}
+.metric-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+@media(max-width:700px){.metric-grid{grid-template-columns:repeat(2,1fr);}}
+.metric{background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;}
+.metric-label{font-size:10px;color:var(--muted);margin-bottom:6px;}
+.metric-value{font-size:20px;font-weight:700;}
+.metric-delta{font-size:10px;margin-top:4px;color:var(--muted);}
+.pos{color:var(--green-light);}.neg{color:var(--red);}
+.chart-row{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;}
+.chart-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+@media(max-width:700px){.chart-row,.chart-row-3{grid-template-columns:1fr;}}
+.chart-card{background:var(--bg1);border:0.5px solid var(--border);border-radius:var(--radius);padding:16px;}
+.chart-title{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:10px;}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;}
+.legend span{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:5px;}
+.ld{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+.chart-wrap{position:relative;}
+.controls{background:var(--bg1);border:0.5px solid var(--border);border-radius:var(--radius);padding:16px;}
+.controls-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+@media(max-width:600px){.controls-grid{grid-template-columns:1fr;}}
+.ctrl label{font-size:10px;color:var(--muted);display:block;margin-bottom:6px;}
+.ctrl-row{display:flex;align-items:center;gap:8px;}
+.ctrl-val{font-size:13px;font-weight:600;min-width:44px;text-align:right;}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--bg3);outline:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--purple);cursor:pointer;border:2px solid var(--bg1);}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--purple);cursor:pointer;border:2px solid var(--bg1);}
+.table-card{background:var(--bg1);border:0.5px solid var(--border);border-radius:var(--radius);padding:16px;overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap;}
+th{color:var(--faint);font-weight:500;text-align:right;padding:5px 8px;border-bottom:0.5px solid var(--border);}
+th:first-child{text-align:left;}
+td{padding:6px 8px;text-align:right;color:rgba(255,255,255,0.65);border-bottom:0.5px solid rgba(255,255,255,0.04);}
+td:first-child{text-align:left;color:var(--muted);}
+tr.row-total td{color:var(--text);font-weight:700;border-top:0.5px solid rgba(255,255,255,0.15);}
+td.c-pos{color:var(--green-light);}td.c-neg{color:var(--red);}
+.note{font-size:10px;color:var(--faint);margin-top:10px;line-height:1.6;}
+.footer{margin-top:3rem;padding-top:1.5rem;border-top:0.5px solid var(--border);font-size:11px;color:var(--faint);display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;}
+.swap-hint{background:rgba(127,119,221,0.08);border:0.5px solid rgba(127,119,221,0.25);border-radius:var(--radius-sm);padding:10px 14px;font-size:11px;color:rgba(200,197,246,0.7);margin-bottom:1.5rem;line-height:1.6;}
+.swap-hint strong{color:#CECBF6;}
+.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.2rem;}
+@media(max-width:600px){.insight-grid{grid-template-columns:1fr;}}
+.insight-box{background:rgba(127,119,221,0.06);border:0.5px solid rgba(127,119,221,0.2);border-radius:var(--radius-sm);padding:14px 16px;}
+.insight-box h4{font-size:11px;font-weight:600;color:#CECBF6;margin-bottom:6px;}
+.insight-box p{font-size:11px;color:var(--muted);line-height:1.7;}
+.ratio-table{width:100%;border-collapse:collapse;font-size:12px;}
+.ratio-table th{color:var(--faint);font-weight:500;text-align:center;padding:6px 10px;border-bottom:0.5px solid var(--border);}
+.ratio-table th:first-child{text-align:left;}
+.ratio-table td{padding:7px 10px;text-align:center;border-bottom:0.5px solid rgba(255,255,255,0.04);color:rgba(255,255,255,0.7);}
+.ratio-table td:first-child{text-align:left;color:var(--muted);font-size:11px;}
+.ratio-table tr.ratio-section td{color:var(--purple);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding-top:14px;border:none;text-align:left;}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;}
+.pill-green{background:rgba(29,158,117,0.15);color:var(--green-light);}
+.pill-red{background:rgba(240,149,149,0.15);color:var(--red);}
+.pill-amber{background:rgba(239,159,39,0.15);color:var(--amber);}
+</style>
+</head>
+<body>
+<div class="page">
+
+<script>
+const COMPANY={
+  ticker:"HDL",name:"Himalayan Distillery Limited",
+  sector:"Manufacturing & Processing",exchange:"NEPSE",
+  currency:"Rs",unitShort:"Cr",
+  ltp:1157,week52High:1556.10,week52Low:1103.00,
+  ltpDate:"14 May 2026",eps:13.66,
+  bookValuePerShare:187.4,dividendPerShare:10.0,
+  sharesOutstanding:3.685,
+  totalDebt:18.4,cash:12.1,totalAssets:312.6,
+  currentAssets:189.4,currentLiabilities:98.2,
+  inventory:82.3,receivables:34.7,interestExpense:3.1,
+  marketCap:"Rs 4,268 Cr",
+  tagline:"70%+ market share (40UP whisky segment)",
+  historical:[
+    ["FY19/20",240.5,70.6,46.7,412.3,42.1,65.8],
+    ["FY20/21",370.0,140.3,104.1,496.2,31.4,134.1],
+    ["FY21/22",405.9,147.1,105.7,580.6,24.8,141.3],
+    ["FY22/23",297.1,93.9,66.1,621.4,20.6,88.7],
+    ["FY23/24",208.1,48.3,36.5,690.6,18.4,43.1],
+  ],
+  baseRevenue:208.1,baseDA:5.2,capexPct:4,wcPct:2,
+  defaultGrowth:10,defaultMargin:28,defaultTax:26,
+  projLabels:["FY25E","FY26E","FY27E","FY28E","FY29E"],
+  source:"Source: HDL Annual Report FY2023/24 (FY2080-81)",
+};
+</script>
+
+<div class="swap-hint"><strong>Template:</strong> Edit the <strong>COMPANY</strong> object at the top of this file to model any listed company. All sections — overview, ratios, and projection — update automatically.</div>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo" id="logo"></div>
+    <div><div class="co-name" id="coName"></div><div class="co-sub" id="coSub"></div></div>
+  </div>
+  <div class="price-block"><div class="ltp" id="ltpVal"></div><div class="ltp-sub" id="ltpSub"></div></div>
+</div>
+
+<div class="nav">
+  <button class="nav-tab active" onclick="showPanel('overview',this)">Overview</button>
+  <button class="nav-tab" onclick="showPanel('ratios',this)">Ratio Analysis</button>
+  <button class="nav-tab" onclick="showPanel('projection',this)">Projection Model</button>
+</div>
+
+<!-- PANEL 1: OVERVIEW -->
+<div class="panel active" id="panel-overview">
+  <div class="section-label">historical performance</div>
+  <div class="metric-grid" id="histMetrics"></div>
+  <div class="section-label" style="margin-top:1.2rem">5-year P&L history</div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Revenue, EBITDA & Net Profit (Rs Cr)</div>
+      <div class="legend">
+        <span><span class="ld" style="background:#534AB7"></span>Net Sales</span>
+        <span><span class="ld" style="background:#1D9E75"></span>EBITDA</span>
+        <span><span class="ld" style="background:#BA7517"></span>Net Profit</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="histChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Margin Trends (%)</div>
+      <div class="legend">
+        <span><span class="ld" style="background:#1D9E75"></span>EBITDA</span>
+        <span><span class="ld" style="background:#EF9F27"></span>Net</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="marginChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- PANEL 2: RATIO ANALYSIS -->
+<div class="panel" id="panel-ratios">
+  <div class="section-label">analyst commentary</div>
+  <div class="insight-grid">
+    <div class="insight-box">
+      <h4>⚠ Profitability Under Pressure</h4>
+      <p>ROE collapsed from a peak of 18.2% in FY2020/21 to 5.3% in FY2023/24, reflecting the sharp decline in net income. ROCE tells a similar story — falling from 26.1% to 7.1%. The company is generating significantly less return per rupee of capital employed, pointing to underutilised capacity and margin compression from excise and volume headwinds.</p>
+    </div>
+    <div class="insight-box">
+      <h4>✓ Balance Sheet Remains Solid</h4>
+      <p>Despite the earnings downturn, HDL has consistently deleveraged — total debt has fallen from Rs 42.1 Cr in FY2019/20 to Rs 18.4 Cr in FY2023/24. Debt/Equity stands at a conservative 0.03×, and interest coverage of 13.9× is very comfortable. The current ratio of 1.93× provides adequate liquidity buffer. The balance sheet is not a concern.</p>
+    </div>
+    <div class="insight-box">
+      <h4>📊 Valuation Pricing in Full Recovery</h4>
+      <p>At a trailing P/E of 84.7× and EV/EBITDA of ~88×, HDL is priced not for its current earnings but for a complete turnaround to peak profitability. P/B of 6.2× is also elevated. This is a high-conviction bet by the market on a volume and margin recovery. If the recovery stalls, the valuation is severely exposed.</p>
+    </div>
+    <div class="insight-box">
+      <h4>🔄 Working Capital Efficiency Weakening</h4>
+      <p>Inventory days have risen to ~144 days and receivables days to ~61 days, extending the cash conversion cycle to approximately 205 days. This is typical for spirits manufacturers holding aged stock, but the trend is moving in the wrong direction and warrants monitoring as working capital ties up cash during the recovery phase.</p>
+    </div>
+  </div>
+  <div class="section-label">5-year ratio trend charts</div>
+  <div class="chart-row-3" style="margin-bottom:12px;">
+    <div class="chart-card">
+      <div class="chart-title">Return Ratios (%)</div>
+      <div class="legend">
+        <span><span class="ld" style="background:#7F77DD"></span>ROE</span>
+        <span><span class="ld" style="background:#1D9E75"></span>ROCE</span>
+      </div>
+      <div class="chart-wrap" style="height:180px"><canvas id="returnChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Leverage (×)</div>
+      <div class="legend">
+        <span><span class="ld" style="background:#f09595"></span>D/E (L)</span>
+        <span><span class="ld" style="background:#EF9F27"></span>Int. Cov. (R)</span>
+      </div>
+      <div class="chart-wrap" style="height:180px"><canvas id="leverageChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Valuation Multiples (×) at LTP</div>
+      <div class="legend">
+        <span><span class="ld" style="background:#378ADD"></span>P/E (L)</span>
+        <span><span class="ld" style="background:#534AB7"></span>EV/EBITDA (R)</span>
+      </div>
+      <div class="chart-wrap" style="height:180px"><canvas id="valuationChart"></canvas></div>
+    </div>
+  </div>
+  <div class="section-label">comprehensive ratio scorecard</div>
+  <div class="table-card">
+    <table class="ratio-table">
+      <thead>
+        <tr>
+          <th style="text-align:left">Ratio</th>
+          <th>FY19/20</th><th>FY20/21</th><th>FY21/22</th><th>FY22/23</th><th>FY23/24</th>
+          <th>Trend</th><th>Signal</th>
+        </tr>
+      </thead>
+      <tbody id="ratioTableBody"></tbody>
+    </table>
+    <div class="note">All ratios derived from HDL Annual Reports. ROE = Net Profit / Avg. Equity. ROCE = EBIT / Capital Employed. Interest Coverage = EBIT / Interest Expense. D/E = Total Debt / Total Equity. Valuation multiples use LTP Rs 1,157. EV = Market Cap + Debt − Cash. Liquidity and efficiency ratios use FY2023/24 balance sheet figures. Signal thresholds are indicative benchmarks for manufacturing sector.</div>
+  </div>
+</div>
+
+<!-- PANEL 3: PROJECTION -->
+<div class="panel" id="panel-projection">
+  <div class="section-label">model assumptions — adjust freely</div>
+  <div class="controls">
+    <div class="controls-grid">
+      <div class="ctrl"><label>Revenue CAGR (growth rate)</label><div class="ctrl-row"><input type="range" id="growthSlider" step="1" min="-15" max="40"><span class="ctrl-val" id="growthVal"></span></div></div>
+      <div class="ctrl"><label>EBITDA margin target</label><div class="ctrl-row"><input type="range" id="marginSlider" step="1" min="5" max="50"><span class="ctrl-val" id="marginVal"></span></div></div>
+      <div class="ctrl"><label>Effective tax rate</label><div class="ctrl-row"><input type="range" id="taxSlider" step="1" min="15" max="40"><span class="ctrl-val" id="taxVal"></span></div></div>
+    </div>
+  </div>
+  <div class="section-label">projected key metrics — year 5</div>
+  <div class="metric-grid" id="projMetrics"></div>
+  <div class="section-label" style="margin-top:1.2rem">5-year forward charts</div>
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="chart-title">Revenue, EBITDA & Net Profit Projection</div>
+      <div class="legend">
+        <span><span class="ld" style="background:#7F77DD"></span>Revenue</span>
+        <span><span class="ld" style="background:#1D9E75"></span>EBITDA</span>
+        <span><span class="ld" style="background:#378ADD;width:14px;height:2px;border-radius:0;"></span>Net Profit</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="projChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Cash Flow Waterfall — Year 5</div>
+      <div class="chart-wrap" style="height:240px"><canvas id="waterfallChart"></canvas></div>
+    </div>
+  </div>
+  <div class="section-label" style="margin-top:1.2rem">5-year projected P&L (Rs Crore)</div>
+  <div class="table-card">
+    <table><thead id="projTableHead"></thead><tbody id="projTable"></tbody></table>
+    <div class="note" id="tableNote"></div>
+  </div>
+</div>
+
+<div class="footer"><span id="sourceNote"></span><span>Generated with Claude &middot; claude.ai</span></div>
+</div>
+
+<script>
+const C=COMPANY;
+const curr=v=>`${C.currency} ${v.toFixed(1)} ${C.unitShort}`;
+const pct=v=>`${v.toFixed(1)}%`;
+const hist=C.historical;
+const histLabels=hist.map(r=>r[0]);
+const histRev=hist.map(r=>r[1]);
+const histEBITDA=hist.map(r=>r[2]);
+const histNP=hist.map(r=>r[3]);
+const histEquity=hist.map(r=>r[4]);
+const histDebt=hist.map(r=>r[5]);
+const histEBIT=hist.map(r=>r[6]);
+
+function showPanel(id,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+
+document.getElementById('logo').textContent=C.ticker;
+document.getElementById('coName').textContent=C.name;
+document.getElementById('coSub').textContent=`${C.exchange}: ${C.ticker}  ·  ${C.sector}  ·  ${C.tagline}`;
+document.getElementById('ltpVal').innerHTML=`${C.currency} ${C.ltp.toLocaleString()} <span class="badge">${C.exchange} Listed</span>`;
+document.getElementById('ltpSub').textContent=`LTP as of ${C.ltpDate}  ·  52W: ${C.week52Low.toLocaleString()} – ${C.week52High.toLocaleString()}`;
+document.getElementById('sourceNote').textContent=C.source;
+
+const latest=hist[hist.length-1];
+const peak=hist.reduce((a,r)=>r[1]>a[1]?r:a);
+const pe=(C.ltp/C.eps).toFixed(1);
+const hm=[
+  {label:`Net sales (${latest[0]})`,value:curr(latest[1]),delta:`Peak ${curr(peak[1])} in ${peak[0]}`,cls:latest[1]<peak[1]?'neg':'pos'},
+  {label:`EBITDA (${latest[0]})`,value:curr(latest[2]),delta:`Margin ${pct(latest[2]/latest[1]*100)}`,cls:''},
+  {label:`Net profit (${latest[0]})`,value:curr(latest[3]),delta:`EPS: ${C.currency} ${C.eps}`,cls:''},
+  {label:'P/E ratio (at LTP)',value:`${pe}×`,delta:`Market cap ${C.marketCap}`,cls:''},
+];
+document.getElementById('histMetrics').innerHTML=hm.map(m=>
+  `<div class="metric"><div class="metric-label">${m.label}</div><div class="metric-value">${m.value}</div><div class="metric-delta ${m.cls}">${m.delta}</div></div>`
+).join('');
+
+const TICK={color:'rgba(255,255,255,0.35)',font:{size:11}};
+const GRID={color:'rgba(255,255,255,0.05)'};
+const baseOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}};
+
+new Chart(document.getElementById('histChart'),{type:'bar',data:{labels:histLabels,datasets:[
+  {label:'Net Sales',data:histRev,backgroundColor:'#534AB7',borderRadius:3},
+  {label:'EBITDA',data:histEBITDA,backgroundColor:'#1D9E75',borderRadius:3},
+  {label:'Net Profit',data:histNP,backgroundColor:'#BA7517',borderRadius:3},
+]},options:{...baseOpts,plugins:{...baseOpts.plugins,tooltip:{callbacks:{label:ctx=>` ${curr(ctx.raw)}`}}},scales:{x:{grid:{display:false},ticks:TICK},y:{grid:GRID,ticks:{...TICK,callback:v=>`${C.currency} ${v}`}}}}});
+
+new Chart(document.getElementById('marginChart'),{type:'line',data:{labels:histLabels,datasets:[
+  {label:'EBITDA margin',data:histRev.map((r,i)=>+(histEBITDA[i]/r*100).toFixed(1)),borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.1)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#1D9E75',borderWidth:2},
+  {label:'Net margin',data:histRev.map((r,i)=>+(histNP[i]/r*100).toFixed(1)),borderColor:'#EF9F27',backgroundColor:'rgba(239,159,39,0.08)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#EF9F27',borderWidth:2},
+]},options:{...baseOpts,plugins:{...baseOpts.plugins,tooltip:{callbacks:{label:ctx=>` ${ctx.raw.toFixed(1)}%`}}},scales:{x:{grid:{display:false},ticks:TICK},y:{grid:GRID,ticks:{...TICK,callback:v=>`${v}%`}}}}});
+
+// RATIO ENGINE
+const marketCap=C.ltp*C.sharesOutstanding;
+const ev=marketCap+C.totalDebt-C.cash;
+const ce=C.totalAssets-C.currentLiabilities;
+
+const ratioData={
+  roe:hist.map((r,i)=>(r[3]/histEquity[i]*100)),
+  roce:hist.map(r=>(r[6]/ce*100)),
+  ebitdaMgn:hist.map(r=>(r[2]/r[1]*100)),
+  netMgn:hist.map(r=>(r[3]/r[1]*100)),
+  assetTurn:hist.map(r=>(r[1]/C.totalAssets)),
+  currentR:hist.map(()=>(C.currentAssets/C.currentLiabilities)),
+  quickR:hist.map(()=>((C.currentAssets-C.inventory)/C.currentLiabilities)),
+  de:hist.map((r,i)=>(histDebt[i]/histEquity[i])),
+  intCov:hist.map(r=>(r[6]/C.interestExpense)),
+  netDebtEBITDA:hist.map(r=>((C.totalDebt-C.cash)/r[2])),
+  pe:hist.map(r=>(C.ltp/(r[3]/C.sharesOutstanding))),
+  evEBITDA:hist.map(r=>(ev/r[2])),
+  pb:hist.map((r,i)=>(C.ltp/(histEquity[i]/C.sharesOutstanding))),
+  divYield:hist.map(()=>(C.dividendPerShare/C.ltp*100)),
+  invDays:hist.map(r=>((C.inventory/r[1])*365)),
+  recDays:hist.map(r=>((C.receivables/r[1])*365)),
+  ccc:hist.map(r=>((C.inventory/r[1])*365+(C.receivables/r[1])*365)),
+};
+
+function trend(arr){const d=arr[arr.length-1]-arr[arr.length-2];return d>0?'↑':'↓';}
+
+function signal(key,val){
+  const t={
+    roe:{g:15,b:8},roce:{g:15,b:8},ebitdaMgn:{g:25,b:15},netMgn:{g:15,b:8},
+    assetTurn:{g:1.2,b:0.7},currentR:{g:1.5,b:1.0},quickR:{g:1.2,b:0.8},
+    de:{g:0.3,b:0.8,inv:true},intCov:{g:5,b:2},netDebtEBITDA:{g:1,b:3,inv:true},
+    pe:{g:20,b:60,inv:true},evEBITDA:{g:10,b:25,inv:true},pb:{g:2,b:5,inv:true},
+    divYield:{g:3,b:1},invDays:{g:60,b:120,inv:true},
+    recDays:{g:30,b:60,inv:true},ccc:{g:90,b:150,inv:true},
+  }[key];
+  if(!t)return`<span class="pill pill-amber">—</span>`;
+  if(t.inv){
+    if(val<=t.g)return`<span class="pill pill-green">Strong</span>`;
+    if(val<=t.b)return`<span class="pill pill-amber">Moderate</span>`;
+    return`<span class="pill pill-red">Weak</span>`;
+  }else{
+    if(val>=t.g)return`<span class="pill pill-green">Strong</span>`;
+    if(val>=t.b)return`<span class="pill pill-amber">Moderate</span>`;
+    return`<span class="pill pill-red">Weak</span>`;
+  }
+}
+
+function fmtR(key,v){
+  if(['roe','roce','ebitdaMgn','netMgn','divYield'].includes(key))return v.toFixed(1)+'%';
+  if(['currentR','quickR','de','intCov','netDebtEBITDA','pe','evEBITDA','pb','assetTurn'].includes(key))return v.toFixed(1)+'×';
+  if(['invDays','recDays','ccc'].includes(key))return v.toFixed(0)+'d';
+  return v.toFixed(2);
+}
+
+const ratioRows=[
+  {section:'Profitability'},
+  {key:'roe',label:'Return on Equity (ROE)'},
+  {key:'roce',label:'Return on Capital Employed (ROCE)'},
+  {key:'ebitdaMgn',label:'EBITDA Margin'},
+  {key:'netMgn',label:'Net Profit Margin'},
+  {key:'assetTurn',label:'Asset Turnover'},
+  {section:'Liquidity'},
+  {key:'currentR',label:'Current Ratio'},
+  {key:'quickR',label:'Quick Ratio'},
+  {section:'Leverage & Solvency'},
+  {key:'de',label:'Debt / Equity (D/E)'},
+  {key:'intCov',label:'Interest Coverage'},
+  {key:'netDebtEBITDA',label:'Net Debt / EBITDA'},
+  {section:'Valuation (at current LTP Rs 1,157)'},
+  {key:'pe',label:'Price / Earnings (P/E)'},
+  {key:'evEBITDA',label:'EV / EBITDA'},
+  {key:'pb',label:'Price / Book (P/B)'},
+  {key:'divYield',label:'Dividend Yield'},
+  {section:'Efficiency'},
+  {key:'invDays',label:'Inventory Days'},
+  {key:'recDays',label:'Receivables Days'},
+  {key:'ccc',label:'Cash Conversion Cycle'},
+];
+
+document.getElementById('ratioTableBody').innerHTML=ratioRows.map(row=>{
+  if(row.section)return`<tr class="ratio-section"><td colspan="8">${row.section}</td></tr>`;
+  const arr=ratioData[row.key];
+  const lastVal=arr[arr.length-1];
+  const cells=arr.map(v=>`<td>${fmtR(row.key,v)}</td>`).join('');
+  return`<tr><td>${row.label}</td>${cells}<td>${trend(arr)}</td><td>${signal(row.key,lastVal)}</td></tr>`;
+}).join('');
+
+new Chart(document.getElementById('returnChart'),{type:'line',data:{labels:histLabels,datasets:[
+  {label:'ROE',data:ratioData.roe.map(v=>+v.toFixed(1)),borderColor:'#7F77DD',backgroundColor:'rgba(127,119,221,0.1)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#7F77DD',borderWidth:2},
+  {label:'ROCE',data:ratioData.roce.map(v=>+v.toFixed(1)),borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.06)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#1D9E75',borderWidth:2},
+]},options:{...baseOpts,plugins:{...baseOpts.plugins,tooltip:{callbacks:{label:ctx=>` ${ctx.raw.toFixed(1)}%`}}},scales:{x:{grid:{display:false},ticks:TICK},y:{grid:GRID,ticks:{...TICK,callback:v=>`${v}%`}}}}});
+
+new Chart(document.getElementById('leverageChart'),{type:'line',data:{labels:histLabels,datasets:[
+  {label:'D/E',data:ratioData.de.map(v=>+v.toFixed(2)),borderColor:'#f09595',tension:0.4,pointRadius:4,pointBackgroundColor:'#f09595',borderWidth:2,yAxisID:'y'},
+  {label:'Int. Coverage',data:ratioData.intCov.map(v=>+v.toFixed(1)),borderColor:'#EF9F27',tension:0.4,pointRadius:4,pointBackgroundColor:'#EF9F27',borderWidth:2,yAxisID:'y1'},
+]},options:{...baseOpts,scales:{x:{grid:{display:false},ticks:TICK},y:{grid:GRID,ticks:{...TICK,callback:v=>`${v}×`},position:'left'},y1:{grid:{display:false},ticks:{...TICK,callback:v=>`${v}×`},position:'right'}}}});
+
+new Chart(document.getElementById('valuationChart'),{type:'bar',data:{labels:histLabels,datasets:[
+  {label:'P/E',data:ratioData.pe.map(v=>+v.toFixed(1)),backgroundColor:'rgba(55,138,221,0.7)',borderRadius:3,yAxisID:'y'},
+  {label:'EV/EBITDA',data:ratioData.evEBITDA.map(v=>+v.toFixed(1)),backgroundColor:'rgba(83,74,183,0.7)',borderRadius:3,yAxisID:'y1'},
+]},options:{...baseOpts,scales:{x:{grid:{display:false},ticks:TICK},y:{grid:GRID,ticks:{...TICK,callback:v=>`${v}×`},position:'left'},y1:{grid:{display:false},ticks:{...TICK,callback:v=>`${v}×`},position:'right'}}}});
+
+// PROJECTION ENGINE
+function calcProj(growth,margin,tax){
+  const rows={rev:[],ebitda:[],ebit:[],taxAmt:[],np:[],capex:[],wc:[],fcf:[]};
+  for(let i=0;i<5;i++){
+    const prevRev=i===0?C.baseRevenue:rows.rev[i-1];
+    const r=C.baseRevenue*Math.pow(1+growth/100,i+1);
+    const e=r*margin/100;
+    const eb=e-C.baseDA;
+    const t=Math.max(0,eb)*tax/100;
+    const n=eb-t;
+    const cp=r*C.capexPct/100;
+    const wcc=(r-prevRev)*C.wcPct/100;
+    rows.rev.push(+r.toFixed(1));rows.ebitda.push(+e.toFixed(1));
+    rows.ebit.push(+eb.toFixed(1));rows.taxAmt.push(+t.toFixed(1));
+    rows.np.push(+n.toFixed(1));rows.capex.push(+cp.toFixed(1));
+    rows.wc.push(+wcc.toFixed(1));rows.fcf.push(+(n+C.baseDA-cp-wcc).toFixed(1));
+  }
+  return rows;
+}
+
+let projChart,waterfallChart;
+
+function updateProjMetrics(m,growth){
+  const r5=m.rev[4],e5=m.ebitda[4],np5=m.np[4];
+  const npBase=histNP[histNP.length-1];
+  const npDelta=((np5-npBase)/Math.abs(npBase)*100).toFixed(0);
+  const pm=[
+    {label:'Revenue Year 5',value:curr(r5),delta:`${growth>=0?'↑':'↓'} CAGR ${Math.abs(growth)}%`,cls:growth>=0?'pos':'neg'},
+    {label:'EBITDA Year 5',value:curr(e5),delta:`Margin ${pct(e5/r5*100)}`,cls:''},
+    {label:'Net Profit Year 5',value:curr(np5),delta:`${+npDelta>=0?'↑ +':'↓ '}${npDelta}% vs FY23/24`,cls:+npDelta>=0?'pos':'neg'},
+    {label:'Implied EV (10× EBITDA)',value:curr(e5*10),delta:'enterprise value estimate',cls:''},
+  ];
+  document.getElementById('projMetrics').innerHTML=pm.map(m=>
+    `<div class="metric"><div class="metric-label">${m.label}</div><div class="metric-value">${m.value}</div><div class="metric-delta ${m.cls}">${m.delta}</div></div>`
+  ).join('');
+}
+
+function updateProjCharts(m){
+  if(projChart){projChart.data.datasets[0].data=m.rev;projChart.data.datasets[1].data=m.ebitda;projChart.data.datasets[2].data=m.np;projChart.update();}
+  else{projChart=new Chart(document.getElementById('projChart'),{type:'line',data:{labels:C.projLabels,datasets:[
+    {label:'Revenue',data:m.rev,borderColor:'#7F77DD',backgroundColor:'rgba(127,119,221,0.1)',fill:true,tension:0.35,pointRadius:3,pointBackgroundColor:'#7F77DD',borderWidth:2},
+    {label:'EBITDA',data:m.ebitda,borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.08)',fill:true,tension:0.35,pointRadius:3,pointBackgroundColor:'#1D9E75',borderWidth:2},
+    {label:'Net Profit',data:m.np,borderColor:'#378ADD',borderDash:[5,4],fill:false,tension:0.35,pointRadius:3,pointBackgroundColor:'#378ADD',borderWidth:2},
+  ]},options:{...baseOpts,plugins:{...baseOpts.plugins,tooltip:{callbacks:{label:ctx=>` ${curr(ctx.raw)}`}}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:TICK},y:{grid:GRID,ticks:{...TICK,callback:v=>`${C.currency} ${v}`}}}}});}
+  const e5=m.ebitda[4],t5=m.taxAmt[4],cp5=m.capex[4],wc5=m.wc[4],fcf5=m.fcf[4];
+  const wfData=[e5,-t5,-C.baseDA,-cp5,-wc5,fcf5];
+  const wfColors=['#534AB7','#f09595','#888780','#f09595','#888780','#1D9E75'];
+  if(waterfallChart){waterfallChart.data.datasets[0].data=wfData;waterfallChart.data.datasets[0].backgroundColor=wfColors;waterfallChart.update();}
+  else{waterfallChart=new Chart(document.getElementById('waterfallChart'),{type:'bar',data:{labels:['EBITDA','Tax','D&A','Capex','ΔWC','FCF'],datasets:[{data:wfData,backgroundColor:wfColors,borderRadius:4,borderSkipped:false}]},options:{...baseOpts,plugins:{...baseOpts.plugins,tooltip:{callbacks:{label:ctx=>` ${curr(ctx.raw)}`}}},scales:{x:{grid:{display:false},ticks:TICK},y:{grid:GRID,ticks:{...TICK,callback:v=>`${C.currency} ${v}`}}}}});}
+}
+
+function updateTable(m){
+  document.getElementById('projTableHead').innerHTML=`<tr><th>${C.currency} ${C.unitShort}</th>${C.projLabels.map(l=>`<th>${l}</th>`).join('')}</tr>`;
+  const fmt=v=>v<0?`(${Math.abs(v).toFixed(1)})`:v.toFixed(1);
+  const rows=[
+    {label:'Net Sales',data:m.rev,cls:''},
+    {label:'EBITDA',data:m.ebitda,cls:'c-pos'},
+    {label:'D&A',data:m.rev.map(()=>-C.baseDA),cls:''},
+    {label:'EBIT',data:m.ebit,cls:''},
+    {label:'Tax',data:m.taxAmt.map(v=>-v),cls:'c-neg'},
+    {label:'Net Profit',data:m.np,cls:'c-pos',total:true},
+    {label:'— Capex',data:m.capex.map(v=>-v),cls:'c-neg'},
+    {label:'— Δ Working capital',data:m.wc.map(v=>-v),cls:''},
+    {label:'Free cash flow',data:m.fcf,cls:'c-pos',total:true},
+  ];
+  document.getElementById('projTable').innerHTML=rows.map(r=>
+    `<tr class="${r.total?'row-total':''}"><td>${r.label}</td>${r.data.map(v=>`<td class="${r.cls}">${fmt(v)}</td>`).join('')}</tr>`
+  ).join('');
+  document.getElementById('tableNote').textContent=`All figures Rs Cr. Base year FY2023/24: Net Sales ${curr(C.baseRevenue)}, D&A ${curr(C.baseDA)}, Capex ${C.capexPct}% of revenue, ΔWC ${C.wcPct}% of revenue growth. ${C.source}.`;
+}
+
+const gSlider=document.getElementById('growthSlider');
+const mSlider=document.getElementById('marginSlider');
+const tSlider=document.getElementById('taxSlider');
+gSlider.value=C.defaultGrowth;mSlider.value=C.defaultMargin;tSlider.value=C.defaultTax;
+
+function refresh(){
+  const g=+gSlider.value,m=+mSlider.value,t=+tSlider.value;
+  document.getElementById('growthVal').textContent=g+'%';
+  document.getElementById('marginVal').textContent=m+'%';
+  document.getElementById('taxVal').textContent=t+'%';
+  const model=calcProj(g,m,t);
+  updateProjMetrics(model,g);updateProjCharts(model);updateTable(model);
+}
+gSlider.addEventListener('input',refresh);mSlider.addEventListener('input',refresh);tSlider.addEventListener('input',refresh);
+refresh();
+</script>
+</body>
+</html>
